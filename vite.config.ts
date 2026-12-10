@@ -13,10 +13,10 @@ export default defineConfig({
     port: 5173,
     proxy: Object.fromEntries(rotasDaApi.map((rota) => [rota, { target: API, changeOrigin: true }])),
   },
-  // Em produção (npm run build), o front é gerado direto na pasta de arquivos estáticos do Spring.
-  // Assim o próprio Spring Boot serve o site em http://localhost:8080.
+  // Em produção (npm run build), o site é gerado na pasta dist, pronto para publicar em qualquer servidor de arquivos estáticos.
+  // O back-end fica em outro repositório (elas4bank-backend).
   build: {
-    outDir: '../src/main/resources/static',
+    outDir: 'dist',
     emptyOutDir: true,
   },
   test: {

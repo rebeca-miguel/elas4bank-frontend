@@ -1,61 +1,68 @@
 # Elas4Bank – Front-end
 
 Interface web do Elas4Bank, feita em **React 19 + TypeScript**, com **Vite**.
+O back-end (Java + Spring Boot) fica no repositório [elas4bank-backend](https://github.com/rebeca-miguel/elas4bank-backend).
 
 ## Como rodar
 
-Pré-requisito: [Node.js](https://nodejs.org/) 20 ou mais novo.
+Pré-requisitos: [Node.js](https://nodejs.org/) 20 ou mais novo e o back-end rodando em `http://localhost:8080`.
 
-### Só para usar (apresentação)
-O site já vem compilado em `src/main/resources/static`. Basta rodar o `Elas4bankApplication` no IntelliJ e abrir **http://localhost:8080**.
-
-### Para desenvolver
 ```bash
-cd frontend
 npm install        # só na primeira vez
 npm run dev        # abre em http://localhost:5173
 ```
-Com o Spring rodando na porta 8080, o Vite repassa as chamadas da API para ele (proxy), sem precisar liberar CORS.
 
-### Para gerar uma nova versão do site
-```bash
-npm run build      # checa os tipos e gera o site em ../src/main/resources/static
-```
-Depois é só reiniciar o Spring e fazer commit dos arquivos gerados.
+Em desenvolvimento, o Vite repassa as chamadas da API para o Spring na porta 8080 (proxy configurado em `vite.config.ts`), então não é preciso liberar CORS no back-end.
 
-### Testes
+### Outros comandos
+
 ```bash
-npm test           # 20 testes automatizados (Vitest + Testing Library)
+npm test           # testes automatizados (Vitest + Testing Library)
+npm run build      # confere os tipos e gera o site em dist/
+npm run preview    # abre localmente a versão gerada pelo build
 ```
+
+## O que o site oferece
+
+**Área da cliente:** entrar, saldo e extrato, Pix e TED, depósito, pagamento de contas, lançamentos futuros, cartão e extrato do cartão, serviços, dicas de segurança, celular seguro e configurações (acessibilidade e idioma: português, inglês e espanhol). A Eva, assistente virtual, fica disponível em todas as telas.
+
+**Área da atendente:**
+- **Operações por categoria:** painéis separados de operações aprovadas, suspeitas e golpes.
+- **Aprovação pela atendente:** uma operação suspeita pode ser aprovada depois de confirmar a identidade e a autorização da cliente, presencialmente ou por telefone. O back-end registra no extrato que a operação foi aprovada pela atendente e por qual canal.
+- **Lista negra:** quando uma cliente sinaliza uma operação como golpe, o destino (conta e CPF) entra numa lista de destinos denunciados. Novas operações para o mesmo destino aparecem com um alerta para a atendente.
+- Cadastro de cliente com abertura de conta e lista das contas criadas.
 
 ## Organização
 
 ```
 src/
 ├── api/          # tipos que espelham os DTOs do back-end, cliente HTTP e serviços por recurso
-├── components/   # Layout, Alerta (inclui o alerta do antifraude) e Campo (formulário acessível)
-├── hooks/        # useAcao (carregando/erro/resultado), useContasSalvas, useStatusApi
-├── pages/        # uma tela por rota: Início, Cliente, Conta, Operações, Extrato, Eva
-├── utils/        # formatação (moeda, datas, máscaras) e validações
-├── styles/       # design tokens e estilos globais
-└── config.ts     # valores que dependem do back-end (enum de poupança, endpoint da Eva)
+├── auth/         # login de demonstração (cliente e atendente)
+├── components/   # componentes reutilizáveis: layout, alertas, campos, Eva flutuante, acessibilidade
+├── hooks/        # estado compartilhado: conta ativa, operações, lista negra, status da API
+├── i18n/         # traduções e seletor de idioma
+├── pages/        # uma tela por rota
+├── styles/       # estilos globais
+├── test/         # configuração dos testes
+├── utils/        # formatação, validações, golpes e segurança
+└── config.ts     # valores que dependem do back-end
 ```
 
 ## Decisões de projeto
 
-- **Contrato com o back-end:** `src/api/types.ts` espelha `ClienteRequestDTO`, `ContaRequestDTO`, `TransacaoRequestDTO`, `TransacaoResponseDTO` e `ErroRespostaDTO`. As telas nunca chamam `fetch` direto: tudo passa por `src/api/http.ts`, que padroniza tempo limite, leitura da resposta e erros (`ApiError`).
-- **Validação em duas camadas:** o front valida para dar resposta rápida (CPF com dígitos verificadores, e-mail, maioridade, valor com até 2 casas), mas a regra que vale é sempre a do back-end.
-- **Antifraude:** quando a API responde "Transação bloqueada pelo antifraude", a tela mostra um alerta próprio com o motivo.
-- **Rotas com `HashRouter`** (`/#/extrato`): o Spring serve apenas arquivos estáticos, então o `#` garante que atualizar a página funcione em qualquer tela.
+- **Contrato com o back-end:** `src/api/types.ts` espelha os DTOs do Java. As telas nunca chamam `fetch` direto: tudo passa por `src/api/http.ts`, que padroniza tempo limite, leitura da resposta e erros.
+- **Validação em duas camadas:** o front valida para dar resposta rápida (CPF com dígitos verificadores, e-mail, maioridade, valores), mas a regra que vale é sempre a do back-end.
+- **Antifraude:** quando a API bloqueia uma transferência, a tela mostra um alerta próprio com o motivo, e a operação vai para a categoria de suspeitas.
+- **Rotas com `HashRouter`** (`/#/extrato`): atualizar a página funciona em qualquer tela, em qualquer servidor de arquivos estáticos.
 
 ## Segurança e LGPD
 
 - O React escapa todo texto exibido (proteção contra XSS); o projeto não usa `dangerouslySetInnerHTML`.
 - Nenhuma chave ou segredo no front: a chave da IA fica no back-end, em variável de ambiente.
-- CPF exibido sempre mascarado (`***.982.247-**`) e nunca guardado no navegador. A lista "Minhas contas" guarda só id, número da conta, tipo e nome resumido.
-- A Eva conversa por `POST /assistente` (`PerguntaDTO` → `RespostaDTO`). O identificador da conversa fica no `sessionStorage` e some ao fechar a aba. A resposta é exibida como texto puro, nunca como HTML.
-- **Limitações conhecidas:** o back-end ainda não tem autenticação (login/JWT) nem HTTPS. Em produção, esses dois itens são obrigatórios.
+- CPF exibido mascarado e dados mínimos guardados no navegador.
 
-## Pendências
+## Limitações conhecidas (versão de demonstração)
 
-- Telas para cartões (`/cartoes`) e para a análise de risco com IA (`/api/antifraude/analisar`), que já existem no back-end.
+- **Login:** o back-end ainda não tem autenticação. As senhas ficam só no navegador, guardadas como resumo (hash SHA-256), nunca em texto puro. Em produção: Spring Security, senha com BCrypt no servidor e HTTPS.
+- **Aprovação pela atendente:** sem autenticação no back-end, a API não tem como confirmar que quem aprovou é mesmo uma atendente. Em produção, essa ação exigiria login com perfil de atendente.
+- **Operações e lista negra:** ficam guardadas no navegador. Numa versão real, seriam tabelas no banco de dados do back-end, compartilhadas por todas as atendentes.
